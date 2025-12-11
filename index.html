@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>متجر تجريبي - صفحة هبوط</title>
+  <style>
+    body{font-family: "Segoe UI", Tahoma, Arial; direction: rtl; margin:0; background:#f7f7f7; color:#222}
+    .container{max-width:1000px;margin:30px auto;padding:20px;background:#fff;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+    h1{text-align:center;margin-bottom:6px}
+    p.lead{text-align:center;color:#555;margin-top:0}
+    .products{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}
+    .card{border:1px solid #e6e6e6;padding:14px;border-radius:6px;background:#fff}
+    .card h3{margin:6px 0 4px;font-size:18px}
+    .price{font-weight:700;color:#0a66c2;margin-bottom:8px}
+    .qty{display:flex;gap:6px;align-items:center}
+    .qty input{width:56px;padding:6px;border:1px solid #ddd;border-radius:4px;text-align:center}
+    .btn{display:inline-block;padding:10px 14px;border-radius:6px;background:#0a66c2;color:#fff;border:none;cursor:pointer}
+    .btn.secondary{background:#666}
+    .cart{margin-top:20px;border-top:1px dashed #ddd;padding-top:14px}
+    .order-summary{margin-top:10px}
+    label{display:block;margin-top:10px}
+    input[type="text"], input[type="email"], textarea{width:100%;padding:8px;border:1px solid #ddd;border-radius:5px}
+    .row{display:flex;gap:10px}
+    @media(max-width:600px){.row{flex-direction:column}}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .small{font-size:13px;color:#666}
+    footer{margin-top:20px;text-align:center;color:#777;font-size:13px}
+    .copybtn{background:#27ae60}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>متجر تجريبي</h1>
+    <p class="lead">اختار المنتجات، اكتب بياناتك وبعتلنا الطلب.</p>
+
+    <div id="products" class="products"></div>
+
+    <div class="cart">
+      <h3>السلة</h3>
+      <div id="cartItems" class="order-summary small">مفيش منتجات في السلة</div>
+      <div style="margin-top:10px;font-weight:700">الإجمالي: <span id="total">0</span> ج.م</div>
+    </div>
+
+    <form id="orderForm" onsubmit="return false" style="margin-top:14px">
+      <h3>بيانات العميل</h3>
+      <div class="row">
+        <div style="flex:1">
+          <label>الاسم الكامل</label>
+          <input id="name" type="text" required placeholder="اسمك" />
+        </div>
+        <div style="flex:1">
+          <label>التليفون</label>
+          <input id="phone" type="text" required placeholder="رقم الموبايل" />
+        </div>
+      </div>
+      <label>الإيميل</label>
+      <input id="email" type="email" placeholder="example@mail.com" />
+
+      <label>العنوان</label>
+      <textarea id="address" rows="2" placeholder="المدينة، العنوان"></textarea>
+
+      <div class="actions">
+        <button class="btn" id="sendMail">إرسال طلب عبر البريد</button>
+        <button class="btn secondary" id="copyJson" type="button">نسخ طلب JSON</button>
+        <button class="btn secondary" id="clearCart" type="button">تفريغ السلة</button>
+      </div>
+      <p class="small" style="margin-top:8px">ملاحظة: زر البريد يفتح تطبيق البريد لديك مع نص الطلب جاهز. لو عايز حفظ أو ربط أو دفع أونلاين ممكن أشرحلك الربط.</p>
+    </form>
+
+    <footer>لو عايز أشوف صفحة مشابهة على دومينك أو ربطها بـ Google Sheets — أعملّي رسالة وهظبطلك.</footer>
+  </div>
+
+  <script>
+    // --- قائمة المنتجات (عدّل هنا ع الأتي: id, name, price, description)
+    const products = [
+      {id: 'p1', name: 'منتج 1', price: 120, description: 'وصف بسيط للمنتج الأول'},
+      {id: 'p2', name: 'منتج 2', price: 245, description: 'وصف المنتج الثاني'},
+      {id: 'p3', name: 'گيفت باك', price: 80, description: 'هديه صغيرة'}
+    ];
+
+    // حالة السلة
+    const cart = {};
+
+    // رسم المنتجات
+    const productsEl = document.getElementById('products');
+    products.forEach(p=>{
+      const el = document.createElement('div');
+      el.className = 'card';
+      el.innerHTML = `
+        <h3>${p.name}</h3>
+        <div class="price">${p.price} ج.م</div>
+        <div class="small">${p.description}</div>
+        <div style="margin-top:10px" class="qty">
+          <label style="margin-left:6px">الكمية</label>
+          <input type="number" min="0" value="0" data-id="${p.id}" />
+          <button class="btn" data-add="${p.id}" style="margin-right:auto">أضف للسلة</button>
+        </div>
+      `;
+      productsEl.appendChild(el);
+    });
+
+    // مساعدة لتحديث السلة على الصفحة
+    function updateCartUI(){
+      const cartItemsEl = document.getElementById('cartItems');
+      const totalEl = document.getElementById('total');
+      const keys = Object.keys(cart);
+      if(keys.length===0){ cartItemsEl.innerHTML = 'مفيش منتجات في السلة'; totalEl.textContent = '0'; return; }
+      let html = '<ul>';
+      let total = 0;
+      keys.forEach(k=>{
+        const it = cart[k];
+        html += `<li>${it.name} — ${it.qty} × ${it.price} = ${it.qty*it.price} ج.م</li>`;
+        total += it.qty*it.price;
+      });
+      html += '</ul>';
+      cartItemsEl.innerHTML = html;
+      totalEl.textContent = total;
+    }
+
+    // إضافة للمستخدم
+    document.body.addEventListener('click', (e)=>{
+      const addId = e.target.getAttribute('data-add');
+      if(addId){
+        const input = document.querySelector(`input[data-id="${addId}"]`);
+        const qty = parseInt(input.value) || 0;
+        if(qty<=0){ alert('الكمية لازم تكون أكبر من صفر'); return; }
+        const prod = products.find(x=>x.id===addId);
+        cart[addId] = { id: prod.id, name: prod.name, price: prod.price, qty: qty };
+        updateCartUI();
+      }
+    });
+
+    // أزرار أخرى
+    document.getElementById('clearCart').addEventListener('click', ()=>{
+      for(const k in cart) delete cart[k];
+      updateCartUI();
+    });
+
+    // توليد نص الطلب
+    function makeOrderObject(){
+      const name = document.getElementById('name').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const address = document.getElementById('address').value.trim();
+      const items = Object.values(cart).map(i=>({id:i.id,name:i.name,price:i.price,qty:i.qty,subtotal:i.price*i.qty}));
+      const total = items.reduce((s,it)=>s+it.subtotal,0);
+      return { customer:{name,phone,email,address}, items, total, createdAt: new Date().toISOString() };
+    }
+
+    // زر: نسخ JSON
+    document.getElementById('copyJson').addEventListener('click', ()=>{
+      const order = makeOrderObject();
+      if(order.items.length===0){ alert('السلة فاضية'); return; }
+      const json = JSON.stringify(order, null, 2);
+      navigator.clipboard.writeText(json).then(()=>alert('نُسخ JSON للـ clipboard'), ()=>alert('فشل النسخ — استخدم نسخ يدوي'));
+    });
+
+    // زر: إرسال بالبريد (mailto)
+    document.getElementById('sendMail').addEventListener('click', (ev)=>{
+      ev.preventDefault();
+      const order = makeOrderObject();
+      if(order.items.length===0){ alert('السلة فاضية'); return; }
+      if(!order.customer.name || !order.customer.phone){ alert('اكتب الاسم ورقم الموبايل'); return; }
+      // نص الرسالة
+      let body = `طلب جديد\nالاسم: ${order.customer.name}\nالتليفون: ${order.customer.phone}\nالايميل: ${order.customer.email}\nالعنوان: ${order.customer.address}\n\nالطلب:\n`;
+      order.items.forEach(it=>{
+        body += `- ${it.name} x ${it.qty} = ${it.subtotal} ج.م\n`;
+      });
+      body += `\nالإجمالي: ${order.total} ج.م\n\nتاريخ: ${order.createdAt}\n`;
+      // بريد المستلم - عدله هنا لو عندك ايميل تستقبل عليه الطلبات
+      const to = encodeURIComponent('orders@yourshop.com'); // <-- عدّله للإيميل اللي عايز تستقبل عليه الطلبات
+      const subject = encodeURIComponent('طلب جديد من الموقع');
+      const mailto = `mailto:${to}?subject=${subject}&body=${encodeURIComponent(body)}`;
+      // افتح تطبيق البريد
+      window.location.href = mailto;
+    });
+
+    // تحديث مبدئي
+    updateCartUI();
+  </script>
+</body>
+</html>
